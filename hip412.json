@@ -1,0 +1,52 @@
+import os
+import json
+
+# 🔧 Configure these
+INPUT_FOLDER = "nfts2me_metadata"      # folder with your exported JSONs
+OUTPUT_FOLDER = "hip412_metadata"      # folder to save HIP-412 compliant JSONs
+IMAGE_CID_PREFIX = "ipfs://"           # or "ipfs://<yourCID>/" if you have a root CID
+
+if not os.path.exists(OUTPUT_FOLDER):
+    os.makedirs(OUTPUT_FOLDER)
+
+for filename in os.listdir(INPUT_FOLDER):
+    if not filename.endswith(".json"):
+        continue
+
+    with open(os.path.join(INPUT_FOLDER, filename), "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # --- HIP-412 Fields ---
+    hip412 = {
+        "name": data.get("name"),
+        "type": "image/png",  # adjust if your images are jpg, gif, etc.
+        "image": IMAGE_CID_PREFIX + filename.replace(".json", ".png"),  # assumes image file has same name
+        "files": [
+            {
+                "uri": IMAGE_CID_PREFIX + filename.replace(".json", ".png"),
+                "type": "image/png"
+            }
+        ],
+        "description": data.get("description", ""),
+        "properties": {}
+    }
+
+    # Convert attributes -> properties
+    if "attributes" in data:
+        for attr in data["attributes"]:
+            trait_type = attr.get("trait_type")
+            value = attr.get("value")
+            if trait_type:
+                hip412["properties"][trait_type] = value
+
+    # Copy any extra fields into properties
+    for extra in ["compiler", "external_url"]:
+        if extra in data:
+            hip412["properties"][extra] = data[extra]
+
+    # Save new file
+    out_path = os.path.join(OUTPUT_FOLDER, filename)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(hip412, f, indent=2)
+
+print(f"✅ Converted all JSON files to HIP-412 format in: {OUTPUT_FOLDER}")
